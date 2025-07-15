@@ -49,24 +49,24 @@ Your implementation should pass all tests in `test/expression_test.cc`.
 Run the benchmark `bench/bm_expression.cc` to compare the efficiency of both approaches.
 
 ## Setup
-This task requires LLVM 16 which must be installed separately.  
+This task requires LLVM 18 which must be installed separately.  
 If you have trouble installing LLVM, please ask on Mattermost!
 
-Ubuntu 23.04 (also works under the Windows Subsystem for Linux):
+Ubuntu 24.04 (also works under the Windows Subsystem for Linux):
 ```sh
-# Install LLVM 16 via apt
-sudo apt install llvm-16 llvm-16-dev llvm-16-tools
+# Install LLVM 18 via apt
+sudo apt install llvm-18 llvm-18-dev llvm-18-tools
 
 # cmake now should find the dependencies automatically
 ```
 
-MacOS:
+MacOS (not tested):
 ```sh
-# Install LLVM 16 via homebrew
-brew install llvm@16
+# Install LLVM 18 via homebrew
+brew install llvm@18
 
 # However, we need to configure the project explicitly:
-cmake -GNinja -DLLVM_DIR=/usr/local/Cellar/llvm/16.0.6/lib/cmake/llvm/ $PROJECT_DIRECTORY
+cmake -GNinja -DLLVM_DIR=/usr/local/Cellar/llvm/18.1/lib/cmake/llvm/ $PROJECT_DIRECTORY
 
 # ...or set LLVM_DIR manually in CLion (File -> Settings -> Build, Execution, Deploy -> CMake -> CMake options) 
 ```

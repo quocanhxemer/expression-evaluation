@@ -3,7 +3,7 @@
 # ---------------------------------------------------------------------------
 
 if (APPLE)
-    list(APPEND CMAKE_PREFIX_PATH "/opt/homebrew/opt/llvm@13/lib/cmake")
+    list(APPEND CMAKE_PREFIX_PATH "/opt/homebrew/opt/llvm@18/lib/cmake")
 endif (APPLE)
 
 find_package(LLVM 18.1 REQUIRED CONFIG)
