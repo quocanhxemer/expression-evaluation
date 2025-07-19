@@ -21,9 +21,41 @@ ExpressionCompiler::ExpressionCompiler(llvm::orc::ThreadSafeContext& context)
    : context(context), module(std::make_unique<llvm::Module>("meaningful_module_name", *context.getContext())), jit(context), fnPtr(nullptr) {}
 
 /// Compile an expression.
-void ExpressionCompiler::compile(Expression& /*expression*/, bool /*verbose*/) {
-   /// TODO compile a function for the expression
-   throw NotImplementedException();
+void ExpressionCompiler::compile(Expression& expression, bool verbose) {
+   auto& ctx = *context.getContext();
+
+   auto functionType = llvm::FunctionType::get(
+      llvm::Type::getInt64Ty(ctx), 
+      {
+         llvm::PointerType::getUnqual(llvm::Type::getInt64Ty(ctx))
+      }, 
+      false
+   );
+
+   auto func = llvm::cast<llvm::Function>(
+      module->getOrInsertFunction("fnPtr", functionType)
+      .getCallee()
+   );
+
+   llvm::IRBuilder<> startBlock(llvm::BasicBlock::Create(ctx, "start", func));
+
+   llvm::Value* expValue = expression.build(startBlock, &*func->arg_begin());
+
+   startBlock.CreateRet(startBlock.CreateBitCast(
+      expValue, 
+      startBlock.getInt64Ty()
+   ));
+
+   if (verbose) {
+      module->print(llvm::errs(), nullptr);
+   }
+
+   if (jit.addModule(std::move(module))) {
+      return;
+   };
+
+   using fn_type = data64_t (*)(data64_t*);
+   fnPtr = reinterpret_cast<fn_type>(jit.getPointerToFunction("fnPtr"));
 }
 
 /// Compile an expression.

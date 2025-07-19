@@ -53,7 +53,17 @@ namespace moderndbs {
         Constant(double value)
             : Expression(ValueType::DOUBLE), value(*reinterpret_cast<data64_t*>(&value)) {}
 
-        /// TODO(students) implement evaluate and build
+        data64_t evaluate(const data64_t* /*args*/) override {
+            return value;
+        }
+
+        llvm::Value* build(llvm::IRBuilder<>& builder, llvm::Value* /*args*/) override {
+            if (type == ValueType::INT64) {
+                return llvm::ConstantInt::get(builder.getInt64Ty(), *reinterpret_cast<int64_t*>(&value));
+            } else {
+                return llvm::ConstantFP::get(builder.getDoubleTy(), *reinterpret_cast<double*>(&value));
+            }
+        }
     };
 
     /// An Argument. E.g., x in the function: fn(x) = x + 42
@@ -66,7 +76,23 @@ namespace moderndbs {
         Argument(uint64_t index, ValueType type)
             : Expression(type), index(index) {}
 
-        /// TODO(students) implement evaluate and build
+        data64_t evaluate(const data64_t* args) override {
+            return args[index];
+        }
+
+        llvm::Value* build(llvm::IRBuilder<>& builder, llvm::Value* args) override {
+            llvm::Value* gep = builder.CreateGEP(
+                builder.getInt64Ty(),
+                args,
+                llvm::ConstantInt::get(builder.getInt64Ty(), index)
+            );
+
+            if (type == ValueType::DOUBLE) {
+                return builder.CreateBitCast(builder.CreateLoad(builder.getInt64Ty(), gep), builder.getDoubleTy());
+            } else {
+                return builder.CreateLoad(builder.getInt64Ty(), gep);
+            }
+        }
     };
 
     /// A converting Cast. Note that this needs proper converting casts that transform the binary representation.
@@ -83,7 +109,27 @@ namespace moderndbs {
             childType = child.getType();
         }
 
-        /// TODO(students) implement evaluate and build
+        data64_t evaluate(const data64_t* args) override {
+            if (childType == ValueType::INT64 && type == ValueType::DOUBLE) {
+                data64_t childValue = child.evaluate(args);
+                return *reinterpret_cast<double*>(&childValue);
+            }
+            return child.evaluate(args);
+        }
+
+        llvm::Value* build(llvm::IRBuilder<>& builder, llvm::Value* args) override {
+            llvm::Value* childValue = child.build(builder, args);
+
+            if (type == ValueType::INT64 && childType == ValueType::DOUBLE) {
+                return builder.CreateFPToSI(childValue, builder.getInt64Ty());
+            } 
+
+            if (type == ValueType::DOUBLE && childType == ValueType::INT64) {
+                return builder.CreateSIToFP(childValue, builder.getDoubleTy());
+            }
+
+            return childValue;
+        }
     };
 
     /// An abstract binary expression with two subexpressions
@@ -107,7 +153,29 @@ namespace moderndbs {
         AddExpression(Expression& left, Expression& right)
             : BinaryExpression(left, right) {}
 
-        /// TODO(students) implement evaluate and build
+        data64_t evaluate(const data64_t* args) override {
+            data64_t leftValue = left.evaluate(args);
+            data64_t rightValue = right.evaluate(args);
+            if (type == ValueType::INT64) {
+                int64_t signedLeftValue = *reinterpret_cast<int64_t*>(&leftValue);
+                int64_t signedRightValue = *reinterpret_cast<int64_t*>(&rightValue);
+                int64_t res = signedLeftValue + signedRightValue;
+                return *reinterpret_cast<data64_t*>(&res);
+            } else {
+                double res = *reinterpret_cast<double*>(&leftValue) + *reinterpret_cast<double*>(&rightValue);
+                return *reinterpret_cast<data64_t*>(&res);
+            }
+        }
+
+        llvm::Value* build(llvm::IRBuilder<>& builder, llvm::Value* args) override {
+            llvm::Value* leftValue = left.build(builder, args);
+            llvm::Value* rightValue = right.build(builder, args);
+            if (type == ValueType::INT64) {
+                return builder.CreateAdd(leftValue, rightValue);
+            } else {
+                return builder.CreateFAdd(leftValue, rightValue);
+            }
+        }
     };
 
     /// A Subtraction. E.g., x - 42
@@ -116,7 +184,29 @@ namespace moderndbs {
         SubExpression(Expression& left, Expression& right)
             : BinaryExpression(left, right) {}
 
-        /// TODO(students) implement evaluate and build
+        data64_t evaluate(const data64_t* args) override {
+            data64_t leftValue = left.evaluate(args);
+            data64_t rightValue = right.evaluate(args);
+            if (type == ValueType::INT64) {
+                int64_t signedLeftValue = *reinterpret_cast<int64_t*>(&leftValue);
+                int64_t signedRightValue = *reinterpret_cast<int64_t*>(&rightValue);
+                int64_t res = signedLeftValue - signedRightValue;
+                return *reinterpret_cast<data64_t*>(&res);
+            } else {
+                double res = *reinterpret_cast<double*>(&leftValue) - *reinterpret_cast<double*>(&rightValue);
+                return *reinterpret_cast<data64_t*>(&res);
+            }
+        }
+
+        llvm::Value* build(llvm::IRBuilder<>& builder, llvm::Value* args) override {
+            llvm::Value* leftValue = left.build(builder, args);
+            llvm::Value* rightValue = right.build(builder, args);
+            if (type == ValueType::INT64) {
+                return builder.CreateSub(leftValue, rightValue);
+            } else {
+                return builder.CreateFSub(leftValue, rightValue);
+            }
+        }
     };
 
     /// A Multiplication. E.g., x * 42
@@ -125,7 +215,29 @@ namespace moderndbs {
         MulExpression(Expression& left, Expression& right)
             : BinaryExpression(left, right) {}
 
-        /// TODO(students) implement evaluate and build
+        data64_t evaluate(const data64_t* args) override {
+            data64_t leftValue = left.evaluate(args);
+            data64_t rightValue = right.evaluate(args);
+            if (type == ValueType::INT64) {
+                int64_t signedLeftValue = *reinterpret_cast<int64_t*>(&leftValue);
+                int64_t signedRightValue = *reinterpret_cast<int64_t*>(&rightValue);
+                int64_t res = signedLeftValue * signedRightValue;
+                return *reinterpret_cast<data64_t*>(&res);
+            } else {
+                double res = *reinterpret_cast<double*>(&leftValue) * *reinterpret_cast<double*>(&rightValue);
+                return *reinterpret_cast<data64_t*>(&res);
+            }
+        }
+
+        llvm::Value* build(llvm::IRBuilder<>& builder, llvm::Value* args) override {
+            llvm::Value* leftValue = left.build(builder, args);
+            llvm::Value* rightValue = right.build(builder, args);
+            if (type == ValueType::INT64) {
+                return builder.CreateMul(leftValue, rightValue);
+            } else {
+                return builder.CreateFMul(leftValue, rightValue);
+            }
+        }
     };
 
     /// A Division. E.g., x / 42
@@ -135,7 +247,29 @@ namespace moderndbs {
         DivExpression(Expression& left, Expression& right)
             : BinaryExpression(left, right) {}
 
-        /// TODO(students) implement evaluate and build
+        data64_t evaluate(const data64_t* args) override {  
+            data64_t leftValue = left.evaluate(args);
+            data64_t rightValue = right.evaluate(args);
+            if (type == ValueType::INT64) {
+                int64_t signedLeftValue = *reinterpret_cast<int64_t*>(&leftValue);
+                int64_t signedRightValue = *reinterpret_cast<int64_t*>(&rightValue);
+                int64_t res = signedLeftValue / signedRightValue;
+                return *reinterpret_cast<data64_t*>(&res);
+            } else {
+                double res = *reinterpret_cast<double*>(&leftValue) / *reinterpret_cast<double*>(&rightValue);
+                return *reinterpret_cast<data64_t*>(&res);
+            }
+        }
+
+        llvm::Value* build(llvm::IRBuilder<>& builder, llvm::Value* args) override {
+            llvm::Value* leftValue = left.build(builder, args);
+            llvm::Value* rightValue = right.build(builder, args);
+            if (type == ValueType::INT64) {
+                return builder.CreateSDiv(leftValue, rightValue);
+            } else {
+                return builder.CreateFDiv(leftValue, rightValue);
+            }
+        }
     };
 
     /// The expression compiler that generates LLVM IR code and JIT compiles it.
